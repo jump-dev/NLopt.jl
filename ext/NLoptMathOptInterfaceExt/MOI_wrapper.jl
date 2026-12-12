@@ -324,13 +324,7 @@ end
 
 # MOI.ObjectiveFunction
 
-const _ObjectiveFunction =
-    Union{MOI.VariableIndex,_QPFunction,MOI.ScalarNonlinearFunction}
-
-function MOI.supports(
-    model::Optimizer,
-    attr::MOI.ObjectiveFunction{<:_ObjectiveFunction},
-)
+function MOI.supports(model::Optimizer, attr::MOI.ObjectiveFunction)
     return MOI.supports(model.model, attr)
 end
 
@@ -344,15 +338,16 @@ function MOI.set(
     model::Optimizer,
     attr::MOI.ObjectiveFunction{F},
     func::F,
-) where {F<:_ObjectiveFunction}
-    if F == MOI.ScalarNonlinearFunction
+) where {F}
+    uses_nonlinear_api = !(func isa Union{MOI.VariableIndex,_QPFunction})
+    if uses_nonlinear_api
         _check_no_nlp_block(model)
     end
     MOI.set(model.model, attr, func)
     # NLopt applies the objective sense when registering its callback. Request
     # minimization from the evaluator so it returns the original function.
     MOI.set(model.model, MOI.ObjectiveSense(), MOI.MIN_SENSE)
-    model.uses_nonlinear_api |= F == MOI.ScalarNonlinearFunction
+    model.uses_nonlinear_api |= uses_nonlinear_api
     model.objective_type = F
     return
 end
